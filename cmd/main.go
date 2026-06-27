@@ -5,33 +5,49 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 )
 
-// defint the request struct
+// define the request struct
 type ShortenRequest struct {
 	Url string `json:"url"`
-	Tag string `json:"tag"`
 }
 
-func HandlePostRequest(w http.ResponseWriter, r *http.Request) {
-	// Step 1 : Allocate the memory by initializing empty struct
-	requestData := ShortenRequest{}
-	//  Step 2 : Convert the request bytes into json and store it into struct
-	err := json.NewDecoder(r.Body).Decode(&requestData)
+// structure of database
+type UrlStore struct {
+	Id          string    `json:"id"`
+	OriginalUrl string    `json:"originalUrl"`
+	ShortUrl    string    `json:"shortUrl"`
+	CreatedAt   time.Time `json:"createdAt"`
+}
 
-	if err != nil {
-		panic(err)
+// Declaring the in-memory storage
+var UrlDB = make(map[string]UrlStore)
+
+func HandlePostRequest(w http.ResponseWriter, r *http.Request) {
+	requestData := ShortenRequest{}
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&requestData); err != nil {
+
+		fmt.Println("Decode Error : ", err)
+		WriteError(w, http.StatusBadRequest, "Invalid Request Payload")
+		return
+	}
+	if requestData.Url == "" {
+		fmt.Println("Error: URL is Required!")
+		WriteError(w, http.StatusBadRequest, "URL is Required!")
+		return
 	}
 
 	fmt.Println(requestData)
+	GenerateSlug(requestData.Url, len(requestData.Url))
 	// sending the url to the client
 	w.Write([]byte(requestData.Url))
 }
 
 func homeHandler(w http.ResponseWriter, r *http.Request) {
-
-	w.WriteHeader(200)
-	w.Write([]byte("OK"))
+	WriteJSON(w, 200, "Server Running...")
 }
 
 func main() {
