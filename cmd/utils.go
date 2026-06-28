@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"net/http"
 )
 
@@ -28,9 +27,7 @@ func WriteError(w http.ResponseWriter, status int, message string) {
 func GenerateSlug(url string, length int) string {
 
 	hash := sha256.Sum256([]byte(url))
-	fmt.Println("Hash: ", hash)
 	encoding := base64.RawURLEncoding.EncodeToString(hash[:])
-	fmt.Println("encoding : ", encoding[:8])
 
-	return "hash"
+	return encoding[:8]
 }

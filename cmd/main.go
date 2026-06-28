@@ -40,23 +40,54 @@ func HandlePostRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Println(requestData)
-	GenerateSlug(requestData.Url, len(requestData.Url))
-	// sending the url to the client
-	w.Write([]byte(requestData.Url))
+	// Generate the slug
+	encoded := GenerateSlug(requestData.Url, len(requestData.Url))
+
+	// pushing the data into map/DB
+	UrlDB[encoded] = UrlStore{
+		Id:          encoded,
+		OriginalUrl: requestData.Url,
+		ShortUrl:    encoded,
+		CreatedAt:   time.Now(),
+	}
+
+	WriteJSON(w, http.StatusOK, encoded)
 }
 
 func homeHandler(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, 200, "Server Running...")
 }
 
+func HandleRedirect(w http.ResponseWriter, r *http.Request) {
+
+	slug := r.PathValue("slug")
+
+	if slug == "" {
+		WriteError(w, http.StatusBadRequest, "Invalid Short URL!")
+		return
+	}
+
+	// Checking In-Memory database
+	storeData, exists := UrlDB[slug]
+
+	if !exists {
+		WriteError(w, http.StatusNotFound, "Short URL Not Found")
+		return
+	}
+
+	http.Redirect(w, r, storeData.OriginalUrl, http.StatusFound)
+}
+
 func main() {
 
+	// Multiplexer
+	//  it routes the incoming request to it's appropriate handlers
 	router := http.NewServeMux()
 
 	// Routes
 	router.HandleFunc("GET /", homeHandler)
 	router.HandleFunc("POST /shorten", HandlePostRequest)
+	router.HandleFunc("GET /{slug}", HandleRedirect)
 
 	server := http.Server{
 		Addr:    ":8080",
